@@ -56,6 +56,8 @@ const TIERS: Record<string, {
       'Staff assistance required to access',
       'Route includes gravel, grass, or uneven surfaces',
       'Ramp slope appears steep',
+      'No accessible restroom',
+      'No wheelchair accessible seating available'
     ],
   },
   vision: {

@@ -92,6 +92,7 @@ const [locationReady, setLocationReady] = useState(false);
   const [mapZoom, setMapZoom] = useState(13);
   const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
   const [mapKey, setMapKey] = useState(0);
+  
 
   /* Search for places using Google Places API */
   // Center map on user's current location on load
@@ -193,15 +194,23 @@ const [locationReady, setLocationReady] = useState(false);
       filters.category === 'sensory'  ? business.sensory_accessibility_score :
       business.overall_accessibility_score;
 
-    const score = categoryScore ?? business.google_rating ?? null;
+    // If community reviewed use that score                                       
+    if (categoryScore !== null && categoryScore !== undefined) {                  
+      if (categoryScore === 0) return { background: '#7B0000', border: '#4A0000' };
+      if (categoryScore >= 4) return { background: '#2E7D32', border: '#1A7A40' };
+      if (categoryScore >= 3) return { background: '#E65100', border: '#B7770D' };
+      return { background: '#B71C1C', border: '#A93226' };                    
+    } 
 
-    if (score === null || score === undefined) return { background: '#00ACC1', border: '#006978' };
-    if (score === 0) return { background: '#7B0000', border: '#4A0000' };
-    if (score >= 4) return { background: '#2E7D32', border: '#1A7A40' };
-    if (score >= 3) return { background: '#E65100', border: '#B7770D' };
-    if (score >= 1) return { background: '#B71C1C', border: '#A93226' };
-    return { background: '#7B0000', border: '#4A0000' };
-  };
+    // For auto-scored only: differentiate by wheelchair verification                
+    if (business.auto_scored && business.google_wheelchair_accessible) {      
+      // Google verified wheelchair accessible — show as orange (fair access baseline)             
+      return { background: '#E65100', border: '#B7770D' };               
+    }
+
+    // High rated only or no data should be blue          
+    return { background: '#00ACC1', border: '#006978' };                           
+  };                                                                                            
 
   return (
     <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
@@ -290,7 +299,7 @@ const [locationReady, setLocationReady] = useState(false);
       <div style={{ marginBottom: '8px', fontSize: '13px', color: '#666', display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#00ACC1', display: 'inline-block' }} />
-          Blue = search results / not yet reviewed
+          Blue = needs community review
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#2E7D32', display: 'inline-block' }} />
