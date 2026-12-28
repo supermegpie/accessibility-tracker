@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Logo } from './Logo';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, sendEmailVerification } from 'firebase/auth';
 import { auth } from '../firebase';
+
 
 const DISABILITY_CATEGORIES = ['Mobility', 'Vision', 'Hearing', 'Cognitive/Sensory', 'Other'];
 
@@ -16,6 +17,7 @@ export function LoginPage() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
   const inputStyle = {
     display: 'block',
@@ -81,6 +83,7 @@ export function LoginPage() {
         // Create Firebase account
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: username });
+        try { await sendEmailVerification(userCredential.user); } catch (_e) {}
 
         // Save to database
         const userRes = await fetch((import.meta.env.VITE_API_URL || '') + '/api/users', {
@@ -123,6 +126,21 @@ export function LoginPage() {
     setLoading(false);
   };
 
+  const handleForgotPassword = async () => {
+    setError(null);
+    setMessage(null);
+    if (!email) {
+      setError('Enter your email above first, then click "Forgot password?"');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (_err) {
+      // Same message either way so we don't reveal which emails have accounts
+    }
+    setMessage('If an account exists for that email, a reset link is on its way. Check your spam folder too.');
+  };
+
   return (
     <div style={{ maxWidth: '440px', margin: '40px auto', padding: '0 16px', fontFamily: 'Poppins, Arial, sans-serif' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '8px' }}>
@@ -143,6 +161,12 @@ export function LoginPage() {
             {error}
           </p>
         )}
+
+        {message && (
+          <p style={{ color: '#2E7D32', backgroundColor: '#E8F5E9', padding: '8px 12px', borderRadius: '4px', fontSize: '13px', marginBottom: '12px' }}>
+            {message}
+          </p>
+)}
 
         {isSignUp && (
           <>
@@ -243,7 +267,7 @@ export function LoginPage() {
         </button>
 
         <button
-          onClick={() => { setIsSignUp(!isSignUp); setError(null); }}
+          onClick={() => { setIsSignUp(!isSignUp); setError(null); setMessage(null); }}
           style={{
             width: '100%', padding: '10px', backgroundColor: 'transparent',
             color: '#00ACC1', border: '1px solid #00ACC1', borderRadius: '4px',
@@ -252,6 +276,20 @@ export function LoginPage() {
         >
           {isSignUp ? 'Already have an account? Sign In' : 'Need an account? Sign Up'}
         </button>
+
+          {!isSignUp && (
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              style={{
+                width: '100%', marginTop: '10px', backgroundColor: 'none', border: 'none',
+                color: '#006978', textDecoration: 'underline', cursor: 'pointer', 
+                fontSize: '13px', fontFamily: 'Poppins, Arial, sans-serif'
+              }}
+            >
+              Forgot password?
+            </button>
+          )}
       </div>
 
       {isSignUp && (

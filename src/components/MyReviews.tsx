@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { auth } from '../firebase';
 import { useNavigate } from 'react-router-dom';
+import { signOut } from 'firebase/auth';
 
 interface UserReview {
   id: number;
@@ -32,6 +33,13 @@ const scoreLabel = (score: number) => {
   if (score >= 3) return 'Fair access';
   if (score >= 2) return 'Poor access';
   return 'Cannot enter';
+};
+
+const handleDeleteAccount = async () => {
+  if (!auth.currentUser) return;
+  if (!window.confirm('Delete your account? You can restore it by signing in again.')) return;
+  await fetch((import.meta.env.VITE_API_URL || '') + '/api/users/' + auth.currentUser.uid, { method: 'DELETE' });
+  await signOut(auth);
 };
 
 export function MyReviews() {
@@ -162,6 +170,20 @@ export function MyReviews() {
           </button>
         </div>
       ))}
+
+      <button
+        onClick={handleDeleteAccount}
+        style={{
+          padding: '10px 20px',
+          backgroundColor:'#B71C1C',
+          color: 'white',
+          border: '1px solid rgba(255,255,255,0.5)',
+          borderRadius: '4px', cursor: 'pointer', fontSize: '14px', fontWeight: 'bold',
+          marginBottom: '24px'
+        }}
+      >
+        Delete Account
+      </button>
     </div>
   );
 }

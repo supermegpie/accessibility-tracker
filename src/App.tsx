@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { onAuthStateChanged, User, sendEmailVerification } from 'firebase/auth';
 import { auth } from './firebase';
 import { LoginPage } from './components/LoginPage';
 import { MapView } from './components/MapView';
@@ -20,9 +20,30 @@ function App() {
   const [currentCity, setCurrentCity] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const API = import.meta.env.VITE_API_URL || '';
+
+  const handleResend = async () => {
+    if (!user) return;
+    try {
+      await sendEmailVerification(user);
+      setVerifyMsg('Verification email sent. Check your inbox and spam.');
+    } catch (_e) {
+      setVerifyMsg('Please wait a minute before requesting another email.');
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!user) return;
+    await fetch(API + '/api/users/' + user.uid + '/restore', { method: 'POST' });
+    setUserProfile({ ...userProfile, is_deleted: false });
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (currentUser && !currentUser.emailVerified) {
+        try { await currentUser.reload(); } catch (_e) {}
+      }
       setUser(currentUser);
       setAuthLoading(false);
       if (currentUser) {
@@ -42,6 +63,28 @@ function App() {
 
   if (authLoading) return <p style={{ padding: '20px' }}>Loading...</p>;
   if (!user) return <LoginPage />;
+
+  if (userProfile?.is_deleted) {
+    return (
+      <div style={{ maxWidth: '420px', margin: '80px auto', padding: '24px', textAlign: 'center',
+        fontFamily: 'Poppins, Arial, sans-serif', backgroundColor: 'white', borderRadius: '8px' }}>
+        <h2 style={{ color: '#006978' }}>Welcome back</h2>
+        <p style={{ fontSize: '14px', color: '#555' }}>
+          This account was deleted. Restore it to get your profile and reviews back.
+        </p>
+        <button onClick={handleRestore}
+          style={{ padding: '10px 20px', backgroundColor: '#00ACC1', color: 'white', border: 'none',
+            borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', marginRight: '8px' }}>
+          Restore account
+        </button>
+        <button onClick={() => auth.signOut()}
+          style={{ padding: '10px 20px', backgroundColor: 'transparent', color: '#00ACC1',
+            border: '1px solid #00ACC1', borderRadius: '4px', cursor: 'pointer' }}>
+          Sign out
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ fontFamily: 'Poppins, Arial, sans-serif', minHeight: '200vh', backgroundColor: '#E0F7FA' }}>
@@ -118,6 +161,23 @@ function App() {
           </button>
         </div>
       </div>
+
+      {false && !user.emailVerified && (
+        <div style={{ backgroundColor: '#070707ff', color: '#6D4C00', padding: '10px 16px',
+          fontSize: '13px', textAlign: 'center' }}>
+          Please verify your email to submit reviews. {verifyMsg ?? 'Check your inbox (and spam).'}{' '}
+          <button onClick={handleResend}
+            style={{ background: 'none', border: 'none', color: '#006978', textDecoration: 'underline',
+              cursor: 'pointer', marginLeft: '12px', fontSize: '13px', fontFamily: 'inherit' }}>
+            Resend
+          </button>
+          <button onClick={async () => { await user.reload(); window.location.reload(); }}
+            style={{ background: 'none', border: 'none', color: '#006978', textDecoration: 'underline',
+              cursor: 'pointer', marginLeft: '12px', fontSize: '13px', fontFamily: 'inherit' }}>
+            I've verified
+          </button>
+        </div>
+      )}
 
       {/* Routes */}
       <div style={{ padding: '12px', maxWidth: '1200px', margin: '0 auto' }}>
