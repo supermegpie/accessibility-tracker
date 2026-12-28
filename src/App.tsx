@@ -162,7 +162,7 @@ function App() {
         </div>
       </div>
 
-      {false && !user.emailVerified && (
+      {false && !user?.emailVerified && (
         <div style={{ backgroundColor: '#070707ff', color: '#6D4C00', padding: '10px 16px',
           fontSize: '13px', textAlign: 'center' }}>
           Please verify your email to submit reviews. {verifyMsg ?? 'Check your inbox (and spam).'}{' '}
@@ -171,7 +171,7 @@ function App() {
               cursor: 'pointer', marginLeft: '12px', fontSize: '13px', fontFamily: 'inherit' }}>
             Resend
           </button>
-          <button onClick={async () => { await user.reload(); window.location.reload(); }}
+          <button onClick={async () => { await user?.reload(); window.location.reload(); }}
             style={{ background: 'none', border: 'none', color: '#006978', textDecoration: 'underline',
               cursor: 'pointer', marginLeft: '12px', fontSize: '13px', fontFamily: 'inherit' }}>
             I've verified
