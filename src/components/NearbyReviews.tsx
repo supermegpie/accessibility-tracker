@@ -25,12 +25,32 @@ const scoreColor = (score: number | string | null) => {
   return '#B71C1C';
 };
 
+export interface SearchPlace {
+  place_id: string;
+  name: string;
+  vicinity?: string;
+  formatted_address?: string;
+  rating?: number;
+  user_ratings_total?: number;
+  wheelchair_accessible_entrance?: boolean;
+  db_data?: {
+    overall_accessibility_score?: number | string | null;
+    google_wheelchair_accessible?: boolean | null;
+    auto_scored?: boolean;
+    review_count?: number | string;
+  } | null;
+  geometry: { location: { lat: number; lng: number } };
+}
+
 interface NearbyReviewsProps {
   center: { lat: number; lng: number };
   onBusinessClick: (business: NearbyBusiness) => void;
+  searchResults?: SearchPlace[];
+  onPlaceClick?: (place: SearchPlace) => void;
+  onClearSearch?: () => void;
 }
 
-export function NearbyReviews({ center, onBusinessClick }: NearbyReviewsProps) {
+export function NearbyReviews({ center, onBusinessClick, searchResults, onPlaceClick, onClearSearch }: NearbyReviewsProps) {
   const [businesses, setBusinesses] = useState<NearbyBusiness[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -72,6 +92,75 @@ export function NearbyReviews({ center, onBusinessClick }: NearbyReviewsProps) {
       </div>
 
       <div style={{ overflowY: 'auto', flex: 1 }}>
+        {searchResults && searchResults.length > 0 && (
+          <div style={{ borderBottom: '3px solid #00ACC1' }}>
+            <div style={{ padding: '8px 14px', backgroundColor: '#E0F7FA', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#006978' }}>
+                Search results ({searchResults.length})
+              </span>
+              {onClearSearch && (
+                <button onClick={onClearSearch}
+                  style={{ background: 'none', border: 'none', color: '#006978', textDecoration: 'underline', cursor: 'pointer', fontSize: '11px' }}>
+                  Clear
+                </button>
+              )}
+            </div>
+            {searchResults.map(place => {
+              const db = place.db_data;
+              const score = db?.overall_accessibility_score;
+              const reviewCount = Number(db?.review_count ?? 0);
+              const hasCommunity = reviewCount > 0 && score != null;
+              const hasAuto = !hasCommunity && !!db?.auto_scored && score != null;
+              const wheelchair = db?.google_wheelchair_accessible === true ? true : place.wheelchair_accessible_entrance;
+              const badgeColor = hasCommunity ? scoreColor(score as number)
+                : hasAuto && wheelchair ? '#E65100' : '#00ACC1';
+              return (
+                <div key={place.place_id}
+                  onClick={() => onPlaceClick && onPlaceClick(place)}
+                  style={{ padding: '12px 14px', borderBottom: '1px solid #f0f0f0', cursor: 'pointer' }}
+                  onMouseEnter={e => (e.currentTarget.style.backgroundColor = '#F0F4F3')}
+                  onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'white')}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <p style={{ margin: 0, fontSize: '13px', fontWeight: 'bold', color: '#222', flex: 1, paddingRight: '8px' }}>
+                      {place.name}
+                    </p>
+                    <div style={{ width: '32px', height: '32px', borderRadius: '50%', flexShrink: 0, backgroundColor: badgeColor,
+                      color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '11px' }}>
+                      {hasCommunity || hasAuto ? Number(score).toFixed(1) : '—'}
+                    </div>
+                  </div>
+                  <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#999' }}>
+                    {place.vicinity || place.formatted_address}
+                  </p>
+                  <p style={{ margin: '4px 0 0', fontSize: '11px', color: '#006978', fontWeight: 'bold' }}>
+                    {hasCommunity
+                      ? `${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'}`
+                      : hasAuto
+                      ? 'No community reviews yet · estimated from Google data'
+                      : 'Not reviewed yet'}
+                  </p>
+                  {place.rating && (
+                    <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#555' }}>
+                      Google: {place.rating} stars{place.user_ratings_total ? ` (${place.user_ratings_total})` : ''}
+                    </p>
+                  )}
+                  {wheelchair === true && (
+                    <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#2E7D32' }}>
+                      Google lists a wheelchair accessible entrance
+                    </p>
+                  )}
+                  {wheelchair === false && (
+                    <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#B71C1C' }}>
+                      Google lists no wheelchair accessible entrance
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {loading && (
           <p style={{ padding: '16px', color: '#666', fontSize: '13px', textAlign: 'center' }}>
             Loading nearby businesses...

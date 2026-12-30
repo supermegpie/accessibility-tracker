@@ -12,11 +12,13 @@ interface FitBoundsProps {
   places: { geometry: { location: { lat: number; lng: number } } }[];
   businesses: { latitude: number | string; longitude: number | string }[];
   categoryFilter: string;
+  focus?: { lat: number; lng: number } | null;
 }
-function FitBounds({ places, businesses, categoryFilter }: FitBoundsProps) {
+function FitBounds({ places, businesses, categoryFilter, focus }: FitBoundsProps) {
   const map = useMap();
   useEffect(() => {
     if (!map) return;
+    if (focus) { map.panTo(focus); map.setZoom(16); return; }
 
     // Use saved businesses when disability filter is active, otherwise use places
     const useBusinesses = categoryFilter !== 'all' && businesses.length > 0;
@@ -33,7 +35,7 @@ function FitBounds({ places, businesses, categoryFilter }: FitBoundsProps) {
     const bounds = new (window as any).google.maps.LatLngBounds();
     points.forEach(p => bounds.extend(p));
     map.fitBounds(bounds, 60);
-  }, [map, places, businesses, categoryFilter]);
+  }, [map, places, businesses, categoryFilter, focus]);
   return null;
 }
 
@@ -46,6 +48,7 @@ interface PlaceDbData {
   google_rating?: number;
   google_wheelchair_accessible?: boolean;
   auto_scored?: boolean;
+  review_count?: number | string;
 }
 
 interface Place {
@@ -61,6 +64,9 @@ interface Place {
       lng: number;
     };
   };
+  formatted_address?: string;
+  user_ratings_total?: number;
+  wheelchair_accessible_entrance?: boolean;
 }
 
 interface MapViewProps {
@@ -80,6 +86,7 @@ export function MapView({ onCitySearch, userProfile }: MapViewProps & { userProf
   const [mapCenter, setMapCenter] = useState(() => {
     //overridden by geolocation if available
     return CHICAGO_CENTER;});
+  const [focusPoint, setFocusPoint] = useState<{ lat: number; lng: number } | null>(null);
 const [locationReady, setLocationReady] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [businessQuery, setBusinessQuery] = useState('');
@@ -122,6 +129,7 @@ const [locationReady, setLocationReady] = useState(false);
       return;
     }
     setSearchLoading(true);
+    setFocusPoint(null);
     try {
       const locationParam = searchInput
         ? encodeURIComponent(searchInput)
@@ -157,7 +165,7 @@ const [locationReady, setLocationReady] = useState(false);
         body: JSON.stringify({
           google_place_id: place.place_id,
           name: place.name,
-          address: place.vicinity,
+          address: place.vicinity || place.formatted_address,
           latitude: place.geometry.location.lat,
           longitude: place.geometry.location.lng,
           business_type: place.types?.[0] || 'establishment'
@@ -196,9 +204,10 @@ const [locationReady, setLocationReady] = useState(false);
 
     // If community reviewed use that score                                       
     if (categoryScore !== null && categoryScore !== undefined) {                  
-      if (categoryScore === 0) return { background: '#7B0000', border: '#4A0000' };
-      if (categoryScore >= 4) return { background: '#2E7D32', border: '#1A7A40' };
-      if (categoryScore >= 3) return { background: '#E65100', border: '#B7770D' };
+      const s = Number(categoryScore);
+      if (s === 0) return { background: '#7B0000', border: '#4A0000' };
+      if (s >= 4) return { background: '#2E7D32', border: '#1A7A40' };
+      if (s >= 3) return { background: '#E65100', border: '#B7770D' };
       return { background: '#B71C1C', border: '#A93226' };                    
     } 
 
@@ -218,12 +227,20 @@ const [locationReady, setLocationReady] = useState(false);
       <div style={{ display: 'none' }} className="nearby-sidebar">
         <NearbyReviews
           center={mapCenter}
+          searchResults={places}
+          onPlaceClick={(p) => {
+            setFocusPoint(p.geometry.location);
+            setSelectedPlace(p as any);
+            setSelectedBusiness(null);
+          }}
+          onClearSearch={() => { setPlaces([]); setSelectedPlace(null); setFocusPoint(null); }}
           onBusinessClick={(b: any) => {
+            setFocusPoint(null);
             setMapCenter({ lat: Number(b.latitude), lng: Number(b.longitude) });
             setMapKey(prev => prev + 1);
             setSelectedBusiness(b);
             setSelectedPlace(null);
-          }}
+        }}
         />
       </div>
       <div style={{ flex: 1 }}>
@@ -335,7 +352,7 @@ const [locationReady, setLocationReady] = useState(false);
             }
           }}
         >
-          <FitBounds places={places} businesses={businesses} categoryFilter={filters.category} />
+          <FitBounds focus={focusPoint} places={places} businesses={businesses} categoryFilter={filters.category} />
           {/* Search result markers. Colored by score if in database, filtered if filter active */}
           {places.filter(place => {
             if (filters.minScore === 0) return true; // no filter — show all
@@ -378,7 +395,7 @@ const [locationReady, setLocationReady] = useState(false);
             >
               <div style={{ minWidth: '200px' }}>
                 <h3 style={{ margin: '0 0 4px' }}>{selectedPlace.name}</h3>
-                <p style={{ margin: '0 0 4px' }}>{selectedPlace.vicinity}</p>
+                <p style={{ margin: '0 0 4px' }}>{selectedPlace.vicinity || selectedPlace.formatted_address}</p>
                 {selectedPlace.rating && (
                   <p style={{ margin: '0 0 8px' }}>{selectedPlace.rating} stars</p>
                 )}
