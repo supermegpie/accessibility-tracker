@@ -9,6 +9,9 @@ I sustained a spinal cord injury just before starting college, and navigating th
 
 Existing platforms, such as Google Maps, include some accessibility data, but it's sparse, unverified, and limited to basic information like wheelchair entrances. This app was built to fill that gap by providing structured, multi-dimensional reviews from people with real lived experience, layered on top of Google's data to make it more honest and useful.
 
+### How It Is Different
+Most accessibility review sites depend entirely on people submitting reviews, so a new city can look empty for a long time. This project starts with about 2,700 Chicago, Seattle and New York businesses already scored from Google data, clearly marked as estimates, and then replaces those estimates with community reviews as they come in. Reviews follow a tiered checklist based on the ADA, and results are scored separately for mobility, vision, hearing, and cognitive/sensory access, so a place that works for one person is not hidden behind an average that does not fit them. It is built by a person with a disability who uses these spaces and it designed so the anonymous data can also support research on accessibility across neighborhoods.
+
 ## What It Does
 
 ### Accessibility Map
